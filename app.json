@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Five-Minute Curiosity",
+    "slug": "five-minute-curiosity",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": { "package": "com.fiveminutecuriosity.app" },
+    "ios": { "bundleIdentifier": "com.fiveminutecuriosity.app" }
+  }
+}
