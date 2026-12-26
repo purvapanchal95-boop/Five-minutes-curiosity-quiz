@@ -68,33 +68,28 @@ export const Mascot = memo(function Mascot({ size = 120 }) {
   return <Svg width={size} height={size} viewBox="0 0 120 120"><Owl /></Svg>;
 });
 
-export const MARK = 'M392 372 C392 232 640 232 640 384 C640 488 512 480 512 600';
-export const MARK_PLACE = 'translate(512 215) scale(0.38) translate(-512 -500)';
-
 /**
- * The app logo: Quizzy, a question mark for curiosity and a clock set to five minutes.
- * `mark={false}` leaves the question mark out so the opening animation can draw it.
+ * The app logo: a smiling light bulb, for the moment curiosity pays off.
+ * `lit={false}` shows it switched off, so the opening animation can turn it on.
  */
-export const Logo = memo(function Logo({ size = 120, mark = true }) {
+export const Logo = memo(function Logo({ size = 120, lit = true }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 1024 1024">
       <Defs>
         <LinearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#38BDF8" /><Stop offset="0.55" stopColor="#A78BFA" /><Stop offset="1" stopColor="#FB7185" />
+          <Stop offset="0" stopColor="#38BDF8" /><Stop offset="1" stopColor="#6D28D9" />
         </LinearGradient>
       </Defs>
       <Rect width="1024" height="1024" rx="230" fill="url(#logo)" />
-      <Ellipse cx="300" cy="150" rx="230" ry="90" fill="#fff" opacity="0.22" transform="rotate(-24 300 150)" />
-      {mark && (
-        <G transform={MARK_PLACE}>
-          <Path d={MARK} fill="none" stroke="#fff" strokeWidth="96" strokeLinecap="round" />
-          <Circle cx="512" cy="724" r="58" fill="#fff" />
-        </G>
-      )}
-      <G transform="translate(212 300) scale(5)"><Owl /></G>
-      <Circle cx="806" cy="806" r="132" fill="#FDE047" stroke="#fff" strokeWidth="24" />
-      <Path d="M806 806 V722 M806 806 L848 733" stroke={C.ink} strokeWidth="24" strokeLinecap="round" />
-      <Circle cx="806" cy="806" r="18" fill={C.ink} />
+      {lit && <Path d="M512 90v70M230 200l52 52M794 200l-52 52M130 450h75M819 450h75" stroke="#fff" strokeWidth="34" strokeLinecap="round" />}
+      <Path d="M512 230C360 230 270 340 270 460C270 560 340 610 380 680Q400 715 400 750H624Q624 715 644 680C684 610 754 560 754 460C754 340 664 230 512 230Z"
+        fill={lit ? '#FDE047' : '#CBD5E1'} stroke="#fff" strokeWidth="24" />
+      <Rect x="400" y="760" width="224" height="50" rx="25" fill="#64748B" />
+      <Rect x="420" y="820" width="184" height="50" rx="25" fill="#64748B" />
+      <Path d="M462 885h100q-8 40-50 40t-50-40Z" fill="#475569" />
+      {[427, 597].map(x => <Circle key={x} cx={x} cy="470" r="36" fill={C.ink} />)}
+      {[437, 607].map(x => <Circle key={x} cx={x} cy="460" r="10" fill="#fff" />)}
+      <Path d="M440 560q72 70 144 0" stroke={C.ink} strokeWidth="30" fill="none" strokeLinecap="round" />
     </Svg>
   );
 });

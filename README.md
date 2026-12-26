@@ -12,7 +12,7 @@ A liquid-glass quiz app for Android, built with Expo / React Native.
 - Free AI with no API key: a quiz on any topic, and an Ask AI chat
 - Streaks, accuracy and best scores
 - English, ગુજરાતી, हिन्दी, Español and Français
-- Bright, original cartoon theme with Quizzy the owl, and an opening animation
+- Bright, original cartoon theme with Quizzy the owl, a light-bulb logo and an opening animation
 - Swarasync-style liquid glass: Glass Blur, Tint and Refraction controls and a floating glass bar
 - Light on low-end phones: still scenery, live blur off until you turn it on (Settings > Appearance), ARM-only APK
 

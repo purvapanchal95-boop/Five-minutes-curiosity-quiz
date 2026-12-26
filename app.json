@@ -8,8 +8,8 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.fiveminutecuriosity.app",
-      "versionCode": 2,
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#38BDF8" }
+      "versionCode": 3,
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#5285E8" }
     },
     "ios": { "bundleIdentifier": "com.fiveminutecuriosity.app" }
   }

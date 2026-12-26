@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, G, Path } from 'react-native-svg';
-import { Logo, MARK, MARK_PLACE } from './scene';
+import Svg, { Path } from 'react-native-svg';
+import { Logo } from './scene';
 import { C } from './theme';
 
 export const GLASS_DEFAULTS = { liquid: true, performance: true, blur: 0.5, tint: 0.5, refraction: 0.7 };
@@ -153,16 +153,14 @@ export function NavBar({ tabs, active, onSelect }) {
   );
 }
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-const LENGTH = 640;
+const NATIVE = Platform.OS !== 'web';
 
-/** Opening animation: the logo pops in, its question mark draws itself, then the name appears. A tap skips it. */
+/** Opening animation: the bulb pops in, switches on, then the name appears. A tap skips it. */
 export function Intro({ madeBy, onFinished }) {
-  const draw = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(0)).current;
+  const light = useRef(new Animated.Value(0)).current;
   const name = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
-  const pop = useRef(new Animated.Value(0)).current;
-  const [dot, setDot] = useState(false);
   const done = useRef(onFinished);
   done.current = onFinished;
 
@@ -170,30 +168,22 @@ export function Intro({ madeBy, onFinished }) {
     let run, timer, live = true;
     AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
       if (!live) return;
-      if (reduce) { draw.setValue(1); name.setValue(1); pop.setValue(1); setDot(true); timer = setTimeout(() => done.current(), 1200); return; }
-      const step = (v, toValue, duration) => Animated.timing(v, { toValue, duration, easing: Easing.inOut(Easing.cubic), useNativeDriver: false });
-      timer = setTimeout(() => setDot(true), 1200);
-      const bounce = Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: false });
-      run = Animated.sequence([bounce, step(draw, 1, 700), step(name, 1, 300), Animated.delay(600), step(fade, 0, 250)]);
+      if (reduce) { pop.setValue(1); light.setValue(1); name.setValue(1); timer = setTimeout(() => done.current(), 1200); return; }
+      const step = (v, toValue, duration) => Animated.timing(v, { toValue, duration, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE });
+      const bounce = Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: NATIVE });
+      run = Animated.sequence([bounce, step(light, 1, 350), step(name, 1, 300), Animated.delay(800), step(fade, 0, 250)]);
       run.start(({ finished }) => finished && done.current());
     });
     return () => { live = false; run?.stop(); clearTimeout(timer); };
   }, []);
 
-  const offset = draw.interpolate({ inputRange: [0, 1], outputRange: [LENGTH, 0] });
-  const stroke = { d: MARK, fill: 'none', strokeWidth: 96, strokeLinecap: 'round', strokeDasharray: `${LENGTH} ${LENGTH}`, strokeDashoffset: offset };
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, zIndex: 10 }]}>
       <Pressable style={{ flex: 1 }} onPress={() => done.current()} accessibilityLabel="Skip">
         <LinearGradient colors={[C.sky, '#FFE9F3']} style={t.intro}>
           <Animated.View style={{ transform: [{ scale: pop }] }}>
-            <Logo size={220} mark={false} />
-            <Svg width={220} height={220} viewBox="0 0 1024 1024" style={StyleSheet.absoluteFill}>
-              <G transform={MARK_PLACE}>
-                <AnimatedPath {...stroke} stroke="#fff" />
-                {dot && <Circle cx={512} cy={724} r={58} fill="#fff" />}
-              </G>
-            </Svg>
+            <Logo size={220} lit={false} />
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: light }]}><Logo size={220} /></Animated.View>
           </Animated.View>
           <Animated.View style={{ opacity: name, alignItems: 'center' }}>
             <Text style={t.brand}>Five-Minute Curiosity</Text>
