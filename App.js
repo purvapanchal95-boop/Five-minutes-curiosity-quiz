@@ -1,232 +1,218 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, TextInput, StyleSheet, ActivityIndicator, Switch } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurTargetView } from 'expo-blur';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { COURSES, ALL_CATS, CAT_ART } from './data';
-import Art from './Art';
-import { LANGS, STR } from './i18n';
-import { generateQuiz } from './ai';
-import { Glass, Tap, Appear, Pop, Countdown, H } from './ui';
+import { ALL_CATS, BANK, CAT_ART, COURSES } from './src/data';
+import { STR } from './src/i18n';
+import { chat, generateQuiz } from './src/ai';
+import { dailyPick, dayKey, dayNumber, liveStreak, nextStreak, quizTopic, shuffle, shuffleOptions } from './src/logic';
+import { Background } from './src/scene';
+import { Button, Glass, GlassContext, GLASS_DEFAULTS, H, Intro, NavBar, t } from './src/ui';
+import Home from './src/screens/Home';
+import Quiz from './src/screens/Quiz';
+import Results from './src/screens/Results';
+import Assistant from './src/screens/Assistant';
+import Stats from './src/screens/Stats';
+import Settings from './src/screens/Settings';
 
-const fmt = t => `0${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-const pickRandom = a => a[Math.floor(Math.random() * a.length)];
+const PREFS = { lang: 'en', aud: 'adult', aiOn: true, cats: ALL_CATS, glass: GLASS_DEFAULTS };
+const STATS = { played: 0, correct: 0, total: 0, best: {}, streak: 0, lastDay: '' };
+const save = (key, value) => AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => {});
+const load = async key => { try { return JSON.parse(await AsyncStorage.getItem(key)); } catch { return null; } };
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+
+/** Reads saved data, carrying over what version 1 stored. */
+async function restore() {
+  const get = k => AsyncStorage.getItem(k).catch(() => null);
+  let prefs = await load('prefs');
+  if (!prefs) {
+    const [lang, aud, aiOn] = await Promise.all([get('lang'), get('aud'), get('aiOn')]);
+    const cats = await load('cats');
+    prefs = { ...(lang && { lang }), ...(aud && { aud }), ...(aiOn && { aiOn: aiOn === '1' }), ...(cats && { cats }) };
+  }
+  let stats = await load('stats');
+  if (!stats) stats = { streak: +(await get('streak')) || 0, lastDay: (await get('lastDay')) || '' };
+  AsyncStorage.removeItem('apiKey').catch(() => {}); // version 1 needed a key; this one does not
+  return {
+    prefs: { ...PREFS, ...prefs, glass: { ...GLASS_DEFAULTS, ...prefs.glass } },
+    stats: { ...STATS, ...stats },
+  };
+}
 
 export default function App() {
-  const [screen, setScreen] = useState('home');
-  const [course, setCourse] = useState(null);
-  const [i, setI] = useState(0);
-  const [score, setScore] = useState(0);
-  const [picked, setPicked] = useState(null);
-  const [session, setSession] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [apiKey, setApiKey] = useState('');
-  const [aiOn, setAiOn] = useState(true);
-  const [cats, setCats] = useState(ALL_CATS.slice(0, 4));
-  const [lang, setLang] = useState('en');
-  const [aud, setAud] = useState('adult');
-  const [panel, setPanel] = useState(false);
-  const [topic, setTopic] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [prefs, setPrefs] = useState(PREFS);
+  const [stats, setStats] = useState(STATS);
+  const [ready, setReady] = useState(false);
+  const [intro, setIntro] = useState(true);
+  const [tab, setTab] = useState('home');
+  const [quiz, setQuiz] = useState(null);
+  const [result, setResult] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const request = useRef(null);
+  const target = useRef(null);
 
   useEffect(() => {
-    AsyncStorage.multiGet(['apiKey', 'streak', 'aiOn', 'cats', 'lang', 'aud']).then(r => {
-      setApiKey(r[0][1] || ''); setStreak(+r[1][1] || 0);
-      if (r[2][1] !== null) setAiOn(r[2][1] === '1');
-      if (r[3][1]) setCats(JSON.parse(r[3][1]));
-      if (r[4][1]) setLang(r[4][1]);
-      if (r[5][1]) setAud(r[5][1]);
-    });
+    restore().then(r => { setPrefs(r.prefs); setStats(r.stats); }).catch(() => {}).finally(() => setReady(true));
+    return () => request.current?.abort();
   }, []);
-  const tr = k => (STR[lang] && STR[lang][k]) || STR.en[k];
-  const catName = c => (STR[lang].cats && STR[lang].cats[c]) || c;
-  const cname = c => (STR[lang].courseNames && STR[lang].courseNames[c.id] && STR[lang].courseNames[c.id][0]) || c.name;
-  const csub = c => (STR[lang].courseNames && STR[lang].courseNames[c.id] && STR[lang].courseNames[c.id][1]) || c.sub;
-  const chooseLang = code => { setLang(code); AsyncStorage.setItem('lang', code); };
-  const chooseAud = a => { setAud(a); AsyncStorage.setItem('aud', a); };
-  const toggleAi = v => { H.select(); setAiOn(v); AsyncStorage.setItem('aiOn', v ? '1' : '0'); };
-  const toggleCat = c => {
-    H.select();
-    const n = cats.includes(c) ? cats.filter(x => x !== c) : [...cats, c];
-    if (!n.length) return;
-    setCats(n); AsyncStorage.setItem('cats', JSON.stringify(n));
-  };
 
-  const finish = async () => {
-    const today = new Date().toDateString();
-    if ((await AsyncStorage.getItem('lastDay')) !== today) {
-      const next = streak + 1; setStreak(next);
-      await AsyncStorage.multiSet([['lastDay', today], ['streak', String(next)]]);
+  const tr = k => STR[prefs.lang]?.[k] ?? STR.en[k];
+  const names = {
+    cat: c => STR[prefs.lang]?.cats?.[c] || c,
+    course: c => STR[prefs.lang]?.courseNames?.[c.id] || [c.name, c.sub],
+  };
+  const set = patch => setPrefs(p => { const next = { ...p, ...patch }; save('prefs', next); return next; });
+  const streak = liveStreak(stats.streak, stats.lastDay);
+
+  const cancel = () => { request.current?.abort(); request.current = null; setLoading(false); };
+  const play = next => {
+    setResult(null);
+    setQuiz({ ...next, run: Date.now() });
+  };
+  const goHome = () => { cancel(); setQuiz(null); setResult(null); setTab('home'); };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (loading) { cancel(); return true; }
+      if (quiz || result || tab !== 'home') { goHome(); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  });
+
+  /** Makes an AI quiz behind a cancellable overlay. `fallback` runs if no AI answers. */
+  const aiQuiz = async (topic, meta, fallback) => {
+    cancel();
+    const mine = (request.current = new AbortController());
+    setNotice(''); setLoading(true);
+    try {
+      const qs = await generateQuiz(topic, prefs, mine.signal);
+      if (request.current === mine) { setLoading(false); meta.keep?.(qs); play({ ...meta, qs }); }
+    } catch {
+      if (request.current !== mine) return;
+      setLoading(false);
+      if (fallback) { setNotice(`${tr('aiFail')} ${tr('offlineNote')}`); fallback(); } else setNotice(tr('aiFail'));
     }
-    H.success();
-    setScreen('done');
-  };
-  const begin = c => {
-    setPanel(false); setCourse(c); setI(0); setScore(0); setPicked(null); setSession(x => x + 1); setScreen('quiz');
   };
 
-  const runAi = async (t, artName, label) => {
-    setError('');
-    if (!t.trim()) return;
-    if (!apiKey) { setError(tr('needKey')); setScreen('home'); return; }
-    setBusy(true);
-    try { begin({ id: 'ai', art: artName || CAT_ART[t] || 'sparkle', name: label || t, qs: await generateQuiz(t, apiKey, { lang, aud }) }); }
-    catch (e) { setError(e.message); setScreen('home'); }
-    setBusy(false);
+  const offline = (cat, name) => play({ cat, art: CAT_ART[cat], name, qs: shuffle(BANK[cat]).slice(0, 5).map(q => shuffleOptions(q)) });
+
+  const openCourse = c => {
+    setNotice('');
+    const [name] = names.course(c);
+    if (prefs.lang !== 'en' && prefs.aiOn) aiQuiz(c.name, { cat: c.cat, art: c.art, name }, () => offline(c.cat, name));
+    else offline(c.cat, name);
   };
-  // Controller "surprise" button: AI on = AI quiz from a kept category; AI off = offline sample
+
+  const daily = async () => {
+    setNotice('');
+    const cat = ALL_CATS[dayNumber() % ALL_CATS.length];
+    const meta = { cat, art: CAT_ART[cat], name: tr('daily') };
+    const fallback = () => play({ ...meta, qs: dailyPick(BANK[cat]) });
+    if (prefs.lang === 'en' || !prefs.aiOn) return fallback();
+    const id = `${dayKey()}|${prefs.lang}|${prefs.aud}`;
+    const saved = await load('daily');
+    if (saved?.id === id) return play({ ...meta, qs: saved.qs });
+    aiQuiz(cat, { ...meta, keep: qs => save('daily', { id, qs }) }, fallback);
+  };
+
   const surprise = () => {
-    const pool = COURSES.filter(c => cats.includes(c.cat));
-    if (aiOn && apiKey) return runAi(pickRandom(cats));
-    if (aiOn && !apiKey) { setError(tr('needKey')); setScreen('home'); return; }
-    begin(pickRandom(pool.length ? pool : COURSES));
+    const course = pickOne(COURSES.filter(c => prefs.cats.includes(c.cat)));
+    const [name] = names.course(course);
+    if (!prefs.aiOn) return offline(course.cat, name);
+    const angle = pickOne(['surprising facts', 'famous firsts', 'myths and truths', 'records', 'everyday examples']);
+    aiQuiz(`${course.cat}: ${angle}`, { cat: course.cat, art: course.art, name }, () => offline(course.cat, name));
   };
 
-  // Non-English: open a course by having AI write it in the chosen language (needs AI on + key)
-  const openCourse = c => (lang !== 'en' && aiOn && apiKey) ? runAi(c.name, c.art, cname(c)) : begin(c);
-  const pick = k => { if (picked !== null) return; setPicked(k); if (k === course.qs[i].answer) { H.success(); setScore(s => s + 1); } else H.error(); };
-  const next = () => { if (i >= course.qs.length - 1) return finish(); setI(i + 1); setPicked(null); };
+  const finish = answers => {
+    const score = quiz.qs.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
+    const pct = Math.round((100 * score) / quiz.qs.length);
+    const next = {
+      played: stats.played + 1,
+      correct: stats.correct + score,
+      total: stats.total + quiz.qs.length,
+      best: quiz.cat ? { ...stats.best, [quiz.cat]: Math.max(stats.best[quiz.cat] ?? 0, pct) } : stats.best,
+      streak: nextStreak(stats.streak, stats.lastDay),
+      lastDay: dayKey(),
+    };
+    setStats(next); save('stats', next);
+    H.good();
+    setResult({ quiz, answers, score });
+    setQuiz(null);
+  };
 
-  const list = COURSES.filter(c => cats.includes(c.cat));
-  const daily = pickRandom(list.length ? list : COURSES);
+  const say = m => setMessages(list => [...list, m].slice(-40)); // short history, light on memory
+  const talk = async (text, topic) => {
+    if (chatBusy) return;
+    const history = [...messages.filter(m => !m.error).map(({ role, content }) => ({ role, content })), { role: 'user', content: text }];
+    say({ role: 'user', content: text });
+    setChatBusy(true);
+    try {
+      if (topic) {
+        const qs = await generateQuiz(topic, prefs);
+        say({ role: 'assistant', content: tr('ready'), quiz: { art: 'sparkle', name: topic, qs } });
+      } else say({ role: 'assistant', content: await chat(history, prefs) });
+    } catch {
+      say({ role: 'assistant', content: tr('aiFail'), error: true });
+    }
+    setChatBusy(false);
+  };
+
+  const explain = q => {
+    setResult(null); setTab('ai');
+    talk(`Explain why "${q.options[q.answer]}" is the answer to: ${q.q}`);
+  };
 
   let body;
-  if (screen === 'home') body = (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 140, gap: 14 }} showsVerticalScrollIndicator={false} overScrollMode="never">
-      <View style={s.top}>
-        <Text style={s.h1}>{tr('courses')}</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}><Tap onPress={() => setScreen('settings')}><Glass flat radius={20} style={s.pill}><Text style={s.pillT}>🌐 {lang.toUpperCase()}</Text></Glass></Tap><Tap onPress={() => setScreen('settings')}><Glass flat radius={20} style={s.pill}><Text style={s.pillT}>🔥 {streak}</Text></Glass></Tap></View>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {cats.map(c => <Glass flat key={c} radius={18} style={s.chip}><Text style={s.chipT}>{catName(c)}</Text></Glass>)}
-      </ScrollView>
-      {aiOn && (
-        <Glass style={{ padding: 16, gap: 10 }}>
-          <Text style={s.cardT}>✨ {tr('quizAny')}</Text>
-          <TextInput value={topic} onChangeText={setTopic} placeholder={tr('ph')} placeholderTextColor="#6b6b78" style={s.input} onSubmitEditing={() => runAi(topic)} />
-          <Tap style={s.btn} onPress={() => runAi(topic)} disabled={busy}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnT}>{tr('gen')}</Text>}</Tap>
-        </Glass>)}
-      {!!error && <Text style={s.err}>{error}</Text>}
-      <Glass style={{ padding: 18 }} tint="rgba(255,236,170,0.4)">
-        <View style={{ alignItems: 'center' }}><Art name="giraffe" size={130} /></View>
-        <Text style={s.cardT}>{tr('daily')}</Text><Text style={s.mut}>{tr('dailySub')}</Text>
-        <Tap style={s.play} onPress={() => openCourse(daily)}><Text style={{ color: '#fff' }}>▶</Text></Tap>
-      </Glass>
-      {list.map(c => (
-        <Tap key={c.id} onPress={() => openCourse(c)}>
-          <Glass flat radius={20} style={s.row}>
-            <View style={s.emoji}><Art name={c.art} size={46} /></View>
-            <View style={{ flex: 1 }}><Text style={s.rowT}>{cname(c)}</Text><Text style={s.mut}>{csub(c)}</Text></View>
-            <Text style={s.mut}>{tr('min')}</Text>
-          </Glass>
-        </Tap>))}
-    </ScrollView>);
-  else if (screen === 'quiz') {
-    const q = course.qs[i];
-    body = (
-      <View style={s.quiz}>
-        <Tap onPress={() => setScreen('home')}><Text style={s.link}>{tr('back')}</Text></Tap>
-        <Countdown key={session} seconds={300} onEnd={finish} label={tr('time')} style={s.timer} textStyle={s.mut} />
-        <Text style={s.qh}>{tr('choose')}</Text>
-        <View style={{ alignItems: 'center' }}><Art name={course.art} size={150} /></View>
-        <Text style={s.qt}>{q.q}</Text>
-        <View style={s.opts}>
-          {q.options.map((o, k) => {
-            const tint = picked === null ? undefined : k === q.answer ? 'rgba(120,220,150,0.55)' : k === picked ? 'rgba(255,120,120,0.55)' : undefined;
-            return <Tap key={k} haptic="none" scaleTo={0.97} style={{ width: '48%' }} onPress={() => pick(k)}><Glass flat radius={22} tint={tint} style={{ padding: 14, alignItems: 'center' }}><Text style={s.optT}>{o}</Text></Glass></Tap>;
-          })}
-        </View>
-        <Text style={s.why}>{picked === null ? '' : (picked === q.answer ? tr('right') : tr('wrong')) + (q.why || '')}</Text>
-        <Tap style={[s.next, picked === null && { opacity: 0.35 }]} disabled={picked === null} onPress={next}>
-          <Text style={s.btnT}>{i === course.qs.length - 1 ? tr('see') : tr('next')}</Text></Tap>
-      </View>);
-  } else if (screen === 'done') body = (
-    <View style={s.quiz}>
-      <Text style={{ fontSize: 90, textAlign: 'center', marginTop: 40 }}>{score === course.qs.length ? '🏆' : '🎉'}</Text>
-      <Text style={s.h1c}>{tr('result').replace('{a}', score).replace('{b}', course.qs.length)}</Text>
-      <Text style={[s.mut, { textAlign: 'center' }]}>{tr(streak === 1 ? 'streak1' : 'streakN').replace('{n}', streak)}</Text>
-      <View style={{ height: 24 }} />
-      {course.id !== 'ai' && <Tap style={s.next} onPress={() => begin(course)}><Text style={s.btnT}>{tr('again')}</Text></Tap>}
-      <Tap style={{ marginTop: 10 }} onPress={() => setScreen('home')}><Glass radius={24} style={{ padding: 15, alignItems: 'center' }}><Text style={[s.btnT, { color: '#111' }]}>{tr('home')}</Text></Glass></Tap>
-    </View>);
-  else body = (
-    <ScrollView contentContainerStyle={s.quizC}>
-      <Tap onPress={() => setScreen('home')}><Text style={s.link}>{tr('back2')}</Text></Tap>
-      <Text style={[s.h1, { marginTop: 16 }]}>{tr('settings')}</Text>
-      <Text style={[s.cardT, { marginTop: 14 }]}>{tr('language')}</Text>
-      <View style={s.wrap}>{LANGS.map(l => <Tap key={l.code} onPress={() => chooseLang(l.code)}><Glass flat radius={18} tint={lang === l.code ? 'rgba(17,17,17,0.85)' : undefined} style={s.chip}><Text style={[s.chipT, lang === l.code && { color: '#fff' }]}>{l.label}</Text></Glass></Tap>)}</View>
-      <Text style={[s.cardT, { marginTop: 14 }]}>{tr('audience')}</Text>
-      <View style={s.wrap}>{['kid', 'adult'].map(a => <Tap key={a} onPress={() => chooseAud(a)}><Glass flat radius={18} tint={aud === a ? 'rgba(17,17,17,0.85)' : undefined} style={s.chip}><Text style={[s.chipT, aud === a && { color: '#fff' }]}>{tr(a)}</Text></Glass></Tap>)}</View>
-      <Text style={[s.mut, { marginVertical: 10 }]}>{tr('keyHelp')}</Text>
-      <TextInput value={apiKey} onChangeText={setApiKey} placeholder={tr('keyPh')} placeholderTextColor="#6b6b78" autoCapitalize="none" autoCorrect={false} secureTextEntry style={s.input} />
-      <Tap style={[s.btn, { marginTop: 12 }]} onPress={async () => { await AsyncStorage.setItem('apiKey', apiKey.trim()); setError(''); setScreen('home'); }}><Text style={s.btnT}>{tr('save')}</Text></Tap>
-      <Glass radius={20} style={{ padding: 16, marginTop: 28, alignItems: 'center' }}><Text style={s.mut}>Five-Minute Curiosity</Text><Text style={s.cardT}>Made with ♥ by Purva Panchal</Text></Glass>
-    </ScrollView>);
+  if (quiz) body = <Quiz key={quiz.run} tr={tr} quiz={quiz} onBack={goHome} onFinish={finish} />;
+  else if (result) body = <Results tr={tr} result={result} streak={streak} aiOn={prefs.aiOn} onHome={goHome} onExplain={explain}
+    onAgain={() => play({ ...result.quiz, qs: result.quiz.qs.map(q => shuffleOptions(q)) })} />;
+  else if (tab === 'ai') body = <Assistant tr={tr} messages={messages} busy={chatBusy} onStart={play}
+    onSend={text => talk(text, quizTopic(text))} onQuiz={text => talk(text, quizTopic(text) || text)} />;
+  else if (tab === 'stats') body = <Stats tr={tr} names={names} stats={stats} streak={streak} onReset={() => { setStats(STATS); save('stats', STATS); }} />;
+  else if (tab === 'settings') body = <Settings tr={tr} names={names} prefs={prefs} set={set} />;
+  else body = <Home tr={tr} names={names} streak={streak} cats={prefs.cats} aiOn={prefs.aiOn} notice={notice}
+    onTopic={topic => aiQuiz(topic, { art: 'sparkle', name: topic })} onSurprise={surprise} onDaily={daily} onCourse={openCourse} />;
 
-  const showBar = screen === 'home';
+  const glass = useMemo(() => ({ ...prefs.glass, target }), [prefs.glass]);
+  const tabs = [['home', tr('tabHome')], ['ai', tr('tabAi')], ['stats', tr('tabStats')], ['settings', tr('settings')]];
+
   return (
     <SafeAreaProvider>
-      <LinearGradient colors={['#ffe9a8', '#ffc6e0', '#b9d4ff']} style={{ flex: 1 }}>
-        <View renderToHardwareTextureAndroid shouldRasterizeIOS pointerEvents="none" style={[s.blob, { top: 80, left: -60, backgroundColor: '#ff9ec7' }]} />
-        <View renderToHardwareTextureAndroid shouldRasterizeIOS pointerEvents="none" style={[s.blob, { top: 380, right: -80, backgroundColor: '#8fb8ff' }]} />
-        <View renderToHardwareTextureAndroid shouldRasterizeIOS pointerEvents="none" style={[s.blob, { bottom: 60, left: 20, backgroundColor: '#ffd36b', width: 160, height: 160 }]} />
-        <SafeAreaView style={{ flex: 1 }}>
-          <StatusBar style="dark" />
-          <Appear key={screen} style={{ flex: 1 }}>{body}</Appear>
-          {showBar && panel && (
-            <Pop style={s.panel}><Glass intensity={70}>
-              <View style={{ padding: 16 }}>
-                <Text style={s.cardT}>{tr('keep')}</Text>
-                <Text style={[s.mut, { marginBottom: 8 }]}>{tr('keepHelp')}</Text>
-                {ALL_CATS.map(c => (
-                  <View key={c} style={s.sw}><Text style={s.rowT}>{catName(c)}</Text>
-                    <Switch value={cats.includes(c)} onValueChange={() => toggleCat(c)} trackColor={{ true: '#111', false: 'rgba(0,0,0,0.15)' }} thumbColor="#fff" /></View>))}
+      <StatusBar style="dark" />
+      <GlassContext.Provider value={glass}>
+        <View style={{ flex: 1, backgroundColor: '#8FD3FF' }}>
+          <BlurTargetView ref={target} style={{ flex: 1 }}>
+            <Background />
+            <SafeAreaView style={{ flex: 1 }}>
+              <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS !== 'web'}>
+                {ready && body}
+              </KeyboardAvoidingView>
+            </SafeAreaView>
+          </BlurTargetView>
+          {!quiz && !result && (
+            <SafeAreaView edges={['bottom']} pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 140 }}>
+              <View style={{ flex: 1 }} pointerEvents="box-none">
+                <NavBar tabs={tabs} active={tab} onSelect={id => { setNotice(''); setTab(id); }} />
               </View>
-            </Glass></Pop>)}
-          {showBar && (
-            <Glass style={s.bar} radius={36} intensity={60}>
-              <View style={s.barIn}>
-                <Tap style={s.cb} onPress={() => setPanel(false)}><Text style={s.cbT}>🏠</Text></Tap>
-                <Tap style={[s.cb, panel && s.cbOn]} onPress={() => setPanel(!panel)}><Text style={s.cbT}>🎛️</Text></Tap>
-                <View style={s.aiSw}><Text style={s.aiL}>AI</Text><Switch value={aiOn} onValueChange={toggleAi} trackColor={{ true: '#111', false: 'rgba(0,0,0,0.15)' }} thumbColor="#fff" /></View>
-                <Tap haptic="medium" style={[s.cb, s.cbOn]} onPress={surprise}><Text style={[s.cbT, { color: '#fff' }]}>🎲</Text></Tap>
-              </View>
-            </Glass>)}
-        </SafeAreaView>
-      </LinearGradient>
+            </SafeAreaView>
+          )}
+          {loading && (
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', padding: 30, backgroundColor: 'rgba(23,37,84,0.45)' }}>
+              <Glass floating style={{ padding: 24, gap: 16 }}>
+                <Text style={[t.h2, { textAlign: 'center' }]}>✨ {tr('making')}</Text>
+                <Button ghost title={tr('cancel')} onPress={cancel} />
+              </Glass>
+            </View>
+          )}
+          {intro && <Intro madeBy={tr('madeBy')} onFinished={() => setIntro(false)} />}
+        </View>
+      </GlassContext.Provider>
     </SafeAreaProvider>
   );
 }
-
-const s = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  quizC: { padding: 22, paddingBottom: 60 },
-  blob: { position: 'absolute', width: 220, height: 220, borderRadius: 110, opacity: 0.7 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  h1: { fontSize: 26, fontWeight: '700', color: '#111' }, h1c: { fontSize: 26, fontWeight: '700', textAlign: 'center', marginVertical: 8 },
-  pill: { paddingHorizontal: 14, height: 38, justifyContent: 'center' }, pillT: { fontWeight: '600' },
-  chip: { paddingHorizontal: 14, paddingVertical: 7 }, chipT: { fontSize: 12, fontWeight: '500' },
-  cardT: { fontWeight: '600', fontSize: 16, color: '#111' },
-  input: { backgroundColor: 'rgba(255,255,255,0.65)', borderRadius: 14, padding: 12, fontSize: 14, color: '#111' },
-  btn: { backgroundColor: '#111', borderRadius: 14, padding: 13, alignItems: 'center' }, btnT: { color: '#fff', fontWeight: '600' },
-  err: { color: '#b3261e', fontSize: 12 },
-  play: { position: 'absolute', right: 16, bottom: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  emoji: { width: 52, height: 52, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },
-  rowT: { fontWeight: '600', fontSize: 14, color: '#111' }, mut: { color: '#55556a', fontSize: 12 },
-  quiz: { flex: 1, padding: 22 }, link: { fontSize: 14, color: '#111' },
-  timer: { alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 5, marginTop: 8 },
-  qh: { fontSize: 20, fontWeight: '600', textAlign: 'center', marginTop: 12 }, qt: { fontSize: 16, textAlign: 'center', marginBottom: 16 },
-  opts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, optT: { fontSize: 13, fontWeight: '500' },
-  why: { fontSize: 12, color: '#55556a', marginTop: 12, minHeight: 34, textAlign: 'center' },
-  next: { marginTop: 'auto', backgroundColor: '#111', borderRadius: 24, padding: 15, alignItems: 'center' },
-  bar: { position: 'absolute', bottom: 24, left: 24, right: 24 },
-  barIn: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10 },
-  cb: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.45)' },
-  cbOn: { backgroundColor: '#111' }, cbT: { fontSize: 20 },
-  aiSw: { flexDirection: 'row', alignItems: 'center', gap: 4 }, aiL: { fontWeight: '700', fontSize: 14 },
-  panel: { position: 'absolute', bottom: 108, left: 24, right: 24 },
-  sw: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 },
-});

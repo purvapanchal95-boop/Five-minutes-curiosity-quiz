@@ -2,10 +2,15 @@
   "expo": {
     "name": "Five-Minute Curiosity",
     "slug": "five-minute-curiosity",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "android": { "package": "com.fiveminutecuriosity.app" },
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.fiveminutecuriosity.app",
+      "versionCode": 2,
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#38BDF8" }
+    },
     "ios": { "bundleIdentifier": "com.fiveminutecuriosity.app" }
   }
 }

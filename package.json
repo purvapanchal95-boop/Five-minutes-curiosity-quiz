@@ -1,17 +1,26 @@
 {
   "name": "five-minute-curiosity",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "main": "index.js",
-  "scripts": { "start": "expo start", "android": "expo start --android" },
-  "dependencies": {
-    "@react-native-async-storage/async-storage": "2.1.2",
-    "expo": "~53.0.0",
-    "expo-blur": "~14.1.4",
-    "expo-linear-gradient": "~14.1.4",
-    "expo-status-bar": "~2.2.3",
-    "react": "19.0.0",
-    "react-native": "0.79.2",
-    "react-native-safe-area-context": "5.4.0"
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "test": "node --test test/*.test.mjs"
   },
-  "devDependencies": { "@babel/core": "^7.25.0" }
+  "private": true,
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "expo": "^58.1.5",
+    "expo-blur": "~58.0.7",
+    "expo-haptics": "~58.0.8",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "^15.16.0"
+  },
+  "devDependencies": {
+    "babel-preset-expo": "~58.0.32"
+  }
 }
