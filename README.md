@@ -29,7 +29,7 @@ Browser previews of the app; a phone may look slightly different.
 
 ## Features
 - Five-minute timed quizzes with explanations and an answer review
-- 10 offline categories, including Mind Riddles and Mythology, plus a Daily Quiz that stays the same all day
+- 11 offline categories, including Mind Riddles, Mythology and Cartoons, plus a Daily Quiz that stays the same all day
 - Free AI with no API key: a quiz on any topic, and an Ask AI chat
 - Streaks, accuracy and best scores
 - English, ગુજરાતી, हिन्दी, Español and Français

@@ -1,8 +1,8 @@
 // Offline courses. Each question: text, correct answer, three wrong answers, explanation.
 const Q = (q, right, w1, w2, w3, why) => ({ q, options: [right, w1, w2, w3], answer: 0, why });
 
-export const ALL_CATS = ['Science', 'Nature', 'Writing', 'History', 'Technology', 'Geography', 'Food', 'Music', 'Riddles', 'Mythology'];
-export const CAT_ART = { Science: 'planet', Nature: 'bee', Writing: 'pen', History: 'pyramid', Technology: 'chip', Geography: 'globe', Food: 'apple', Music: 'music', Riddles: 'sparkle', Mythology: 'pyramid' };
+export const ALL_CATS = ['Science', 'Nature', 'Writing', 'History', 'Technology', 'Geography', 'Food', 'Music', 'Riddles', 'Mythology', 'Cartoons'];
+export const CAT_ART = { Science: 'planet', Nature: 'bee', Writing: 'pen', History: 'pyramid', Technology: 'chip', Geography: 'globe', Food: 'apple', Music: 'music', Riddles: 'sparkle', Mythology: 'pyramid', Cartoons: 'giraffe' };
 
 export const COURSES = [
   { id: 'space', cat: 'Science', name: 'Space in 5 Minutes', sub: 'Planets and stars' },
@@ -15,6 +15,7 @@ export const COURSES = [
   { id: 'music', cat: 'Music', name: 'Music Moments', sub: 'Notes and instruments' },
   { id: 'riddles', cat: 'Riddles', name: 'Mind Riddles', sub: 'Think it through' },
   { id: 'myths', cat: 'Mythology', name: 'Mythology', sub: 'Gods and legends' },
+  { id: 'toons', cat: 'Cartoons', name: 'Cartoon Time', sub: 'Favourite shows' },
 ].map(c => ({ ...c, art: CAT_ART[c.cat] }));
 
 export const BANK = {
@@ -137,5 +138,17 @@ export const BANK = {
     Q('Which creature had snakes for hair?', 'Medusa', 'Sphinx', 'Minotaur', 'Phoenix', 'Perseus defeated her using a mirrored shield.'),
     Q('Which bird is reborn from its ashes?', 'Phoenix', 'Garuda', 'Griffin', 'Roc', 'It is a symbol of renewal.'),
     Q('Who is the Roman goddess of love?', 'Venus', 'Minerva', 'Juno', 'Diana', 'Her Greek counterpart is Aphrodite.'),
+  ],
+  Cartoons: [
+    Q('What is Doraemon’s favourite snack?', 'Dorayaki', 'Samosa', 'Ladoo', 'Pizza', 'A dorayaki is a pancake filled with sweet red bean paste.'),
+    Q('Which Doraemon gadget opens onto far-away places?', 'Anywhere Door', 'Time Machine', 'Small Light', 'Take-copter', 'Step through it to reach another place.'),
+    Q('What is the name of Peppa Pig’s little brother?', 'George', 'Danny', 'Pedro', 'Edmond', 'George is Peppa’s younger brother.'),
+    Q('What does Peppa Pig love jumping in?', 'Muddy puddles', 'Leaf piles', 'Sand pits', 'Snow drifts', 'Boots on first!'),
+    Q('Which snack does Motu love most?', 'Samosas', 'Jalebi', 'Noodles', 'Idli', 'Samosas give Motu his energy.'),
+    Q('In which town does Chhota Bheem live?', 'Dholakpur', 'Furfuri Nagar', 'Kasukabe', 'Pallet Town', 'Bheem protects the village of Dholakpur.'),
+    Q('Who is Shin-chan’s favourite TV hero?', 'Action Kamen', 'Superman', 'Doraemon', 'Ben 10', 'Shin-chan copies his poses.'),
+    Q('What type of Pokémon is Pikachu?', 'Electric', 'Fire', 'Water', 'Grass', 'Pikachu is known for Thunderbolt.'),
+    Q('What is the name of Bluey’s little sister?', 'Bingo', 'Chloe', 'Muffin', 'Socks', 'Bluey and Bingo are sisters.'),
+    Q('Which city do Motu and Patlu live in?', 'Furfuri Nagar', 'Dholakpur', 'Mumbai', 'Tokyo', 'Their adventures happen in Furfuri Nagar.'),
   ],
 };

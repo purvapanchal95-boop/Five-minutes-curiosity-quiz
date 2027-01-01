@@ -94,3 +94,7 @@ const NAMES = {
 ['en', 'gu', 'hi', 'es', 'fr'].forEach((code, i) => {
   STR[code].newQuiz = ['New AI quiz', 'નવી AI ક્વિઝ', 'नई AI क्विज़', 'Nuevo quiz con IA', 'Nouveau quiz IA'][i];
 });
+['en', 'gu', 'hi', 'es', 'fr'].forEach((code, i) => {
+  STR[code].cats.Cartoons = ['Cartoons', 'કાર્ટૂન', 'कार्टून', 'Dibujos animados', 'Dessins animés'][i];
+  STR[code].courseNames.toons = [['Cartoon Time', 'Favourite shows'], ['કાર્ટૂન ટાઇમ', 'મનગમતા શો'], ['कार्टून टाइम', 'पसंदीदा शो'], ['Hora de dibujos', 'Series favoritas'], ['Place aux dessins animés', 'Séries préférées']][i];
+});

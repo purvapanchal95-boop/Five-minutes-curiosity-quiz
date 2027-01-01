@@ -19,7 +19,7 @@ import Assistant from './src/screens/Assistant';
 import Stats from './src/screens/Stats';
 import Settings from './src/screens/Settings';
 
-const PREFS = { theme: 'night', sound: true, catsV2: true, lang: 'en', aud: 'adult', aiOn: true, cats: ALL_CATS, glass: GLASS_DEFAULTS };
+const PREFS = { theme: 'night', sound: true, seen: ALL_CATS, lang: 'en', aud: 'adult', aiOn: true, cats: ALL_CATS, glass: GLASS_DEFAULTS };
 const STATS = { played: 0, correct: 0, total: 0, best: {}, streak: 0, lastDay: '' };
 const save = (key, value) => AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => {});
 const load = async key => { try { return JSON.parse(await AsyncStorage.getItem(key)); } catch { return null; } };
@@ -35,7 +35,11 @@ async function restore() {
     prefs = { ...(lang && { lang }), ...(aud && { aud }), ...(aiOn && { aiOn: aiOn === '1' }), ...(cats && { cats }) };
   }
   // Categories added after someone saved their choice start switched on.
-  if (prefs.cats && !prefs.catsV2) prefs.cats = [...new Set([...prefs.cats, 'Riddles', 'Mythology'])];
+  if (prefs.cats) {
+    const seen = prefs.seen || ALL_CATS.slice(0, 8);
+    prefs.cats = [...prefs.cats, ...ALL_CATS.filter(c => !seen.includes(c) && !prefs.cats.includes(c))];
+  }
+  prefs.seen = ALL_CATS;
   let stats = await load('stats');
   if (!stats) stats = { streak: +(await get('streak')) || 0, lastDay: (await get('lastDay')) || '' };
   AsyncStorage.removeItem('apiKey').catch(() => {}); // version 1 needed a key; this one does not
