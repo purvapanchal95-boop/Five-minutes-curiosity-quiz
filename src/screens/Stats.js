@@ -1,9 +1,12 @@
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { ALL_CATS } from '../data';
-import { Button, Glass, t } from '../ui';
+import { Button, Glass, useStyles } from '../ui';
+import { useTheme } from '../theme';
 
 export default function Stats({ tr, names, stats, streak, onReset }) {
+  const C = useTheme();
+  const t = useStyles();
   const tiles = [
     [tr('played'), stats.played],
     [tr('accuracy'), stats.total ? Math.round((100 * stats.correct) / stats.total) + '%' : '–'],

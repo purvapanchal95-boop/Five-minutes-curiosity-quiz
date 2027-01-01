@@ -10,6 +10,7 @@ export const PROVIDERS = [
   { url: OVH, model: 'Meta-Llama-3_3-70B-Instruct' },
   { url: OVH, model: 'gpt-oss-20b' },
   { url: 'https://api.llm7.io/v1/chat/completions', model: 'default' },
+  { url: 'https://text.pollinations.ai/openai', model: 'openai-fast' }, // last resort: may now need a key
 ];
 
 async function ask({ url, model }, messages, signal) {

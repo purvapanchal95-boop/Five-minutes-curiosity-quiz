@@ -1,8 +1,8 @@
 // Offline courses. Each question: text, correct answer, three wrong answers, explanation.
 const Q = (q, right, w1, w2, w3, why) => ({ q, options: [right, w1, w2, w3], answer: 0, why });
 
-export const ALL_CATS = ['Science', 'Nature', 'Writing', 'History', 'Technology', 'Geography', 'Food', 'Music'];
-export const CAT_ART = { Science: 'planet', Nature: 'bee', Writing: 'pen', History: 'pyramid', Technology: 'chip', Geography: 'globe', Food: 'apple', Music: 'music' };
+export const ALL_CATS = ['Science', 'Nature', 'Writing', 'History', 'Technology', 'Geography', 'Food', 'Music', 'Riddles', 'Mythology'];
+export const CAT_ART = { Science: 'planet', Nature: 'bee', Writing: 'pen', History: 'pyramid', Technology: 'chip', Geography: 'globe', Food: 'apple', Music: 'music', Riddles: 'sparkle', Mythology: 'pyramid' };
 
 export const COURSES = [
   { id: 'space', cat: 'Science', name: 'Space in 5 Minutes', sub: 'Planets and stars' },
@@ -13,6 +13,8 @@ export const COURSES = [
   { id: 'world', cat: 'Geography', name: 'Around the World', sub: 'Places and maps' },
   { id: 'food', cat: 'Food', name: 'Food Facts', sub: 'From kitchen to table' },
   { id: 'music', cat: 'Music', name: 'Music Moments', sub: 'Notes and instruments' },
+  { id: 'riddles', cat: 'Riddles', name: 'Mind Riddles', sub: 'Think it through' },
+  { id: 'myths', cat: 'Mythology', name: 'Mythology', sub: 'Gods and legends' },
 ].map(c => ({ ...c, art: CAT_ART[c.cat] }));
 
 export const BANK = {
@@ -111,5 +113,29 @@ export const BANK = {
     Q('Ravi Shankar was famous for playing the…', 'Sitar', 'Sarod', 'Santoor', 'Shehnai', 'He brought the sitar to world audiences.'),
     Q('Which voice type is usually the lowest?', 'Bass', 'Tenor', 'Alto', 'Soprano', 'Soprano is the highest.'),
     Q('What is a group of players led by a conductor?', 'Orchestra', 'Duet', 'Solo', 'Trio', 'Orchestras combine many instrument families.'),
+  ],
+  Riddles: [
+    Q('What has hands but cannot clap?', 'A clock', 'A glove', 'A tree', 'A chair', 'A clock’s hands only point.'),
+    Q('What has a neck but no head?', 'A bottle', 'A spoon', 'A shoe', 'A table', 'The narrow top of a bottle is its neck.'),
+    Q('What gets wetter the more it dries?', 'A towel', 'A sponge cake', 'The sun', 'A stone', 'It soaks up water while drying you.'),
+    Q('What has keys but opens no locks?', 'A piano', 'A key ring', 'A door', 'A safe', 'Piano keys make notes.'),
+    Q('What can you catch but not throw?', 'A cold', 'A ball', 'A stick', 'A coin', 'We say you “catch” a cold.'),
+    Q('What goes up but never comes down?', 'Your age', 'A kite', 'A lift', 'A balloon', 'Age only increases.'),
+    Q('What has one eye but cannot see?', 'A needle', 'A camera', 'An owl', 'A potato', 'The hole of a needle is called its eye.'),
+    Q('The more you take, the more you leave behind. What?', 'Footsteps', 'Photos', 'Coins', 'Naps', 'Each step leaves a print.'),
+    Q('What has many teeth but cannot bite?', 'A comb', 'A dog', 'A shark', 'A crocodile', 'A comb’s prongs are called teeth.'),
+    Q('What is full of holes but still holds water?', 'A sponge', 'A net', 'A sieve', 'A ladder', 'Small pockets trap the water.'),
+  ],
+  Mythology: [
+    Q('Who is the king of the Greek gods?', 'Zeus', 'Poseidon', 'Hades', 'Apollo', 'Zeus rules from Mount Olympus.'),
+    Q('Which Hindu god has an elephant’s head?', 'Ganesha', 'Hanuman', 'Vishnu', 'Indra', 'Ganesha is honoured as the remover of obstacles.'),
+    Q('Who wields the hammer Mjölnir?', 'Thor', 'Odin', 'Loki', 'Freyr', 'Thor is the Norse god of thunder.'),
+    Q('Who is the Greek god of the sea?', 'Poseidon', 'Ares', 'Hermes', 'Zeus', 'He carries a trident.'),
+    Q('In the Ramayana, who leaps across the ocean to Lanka?', 'Hanuman', 'Lakshmana', 'Sugriva', 'Bharata', 'He goes in search of Sita.'),
+    Q('Who is the Egyptian sun god?', 'Ra', 'Anubis', 'Osiris', 'Set', 'Ra was said to cross the sky each day.'),
+    Q('Who is the charioteer of Arjuna?', 'Krishna', 'Bhima', 'Karna', 'Drona', 'Their dialogue forms the Bhagavad Gita.'),
+    Q('Which creature had snakes for hair?', 'Medusa', 'Sphinx', 'Minotaur', 'Phoenix', 'Perseus defeated her using a mirrored shield.'),
+    Q('Which bird is reborn from its ashes?', 'Phoenix', 'Garuda', 'Griffin', 'Roc', 'It is a symbol of renewal.'),
+    Q('Who is the Roman goddess of love?', 'Venus', 'Minerva', 'Juno', 'Diana', 'Her Greek counterpart is Aphrodite.'),
   ],
 };

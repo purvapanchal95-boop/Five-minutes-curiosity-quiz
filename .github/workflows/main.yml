@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,6 +18,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: npm ci
       - run: npm test
+      - name: Number this version, so a newer APK installs over an older one
+        run: |
+          node -e 'const f="app.json",j=require("./"+f);j.expo.version="2.0."+process.env.GITHUB_RUN_NUMBER;j.expo.android.versionCode=100+Number(process.env.GITHUB_RUN_NUMBER);require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
       - run: npx expo prebuild --platform android --no-install
       - run: cd android && chmod +x gradlew && ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
       - uses: actions/upload-artifact@v4
@@ -23,3 +28,22 @@ jobs:
           name: five-minute-curiosity-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: five-minute-curiosity-apk }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="2.0.$GITHUB_RUN_NUMBER"
+          mv app-release.apk "Five-Minute-Curiosity-v$VERSION.apk"
+          gh release create "v$VERSION" *.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Five-Minute Curiosity $VERSION" \
+            --notes "Android 7 or newer. Made by Purva Panchal. Creative idea by Shlok Vaghela."

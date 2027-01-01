@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Art from '../Art';
-import { C } from '../theme';
-import { Button, Glass, H, Tap, t } from '../ui';
+import { Button, Glass, H, Tap, useStyles } from '../ui';
+import { useTheme } from '../theme';
 
 const SECONDS = 300;
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** Counts from a fixed deadline, so time spent in another app still counts. */
 function Countdown({ label, onEnd }) {
+  const C = useTheme();
+  const t = useStyles();
   const [left, setLeft] = useState(SECONDS);
   const end = useRef(onEnd);
   end.current = onEnd;
@@ -25,6 +27,8 @@ function Countdown({ label, onEnd }) {
 }
 
 export default function Quiz({ tr, quiz, onBack, onFinish }) {
+  const C = useTheme();
+  const t = useStyles();
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState([]);
   const scroll = useRef(null);
@@ -54,7 +58,7 @@ export default function Quiz({ tr, quiz, onBack, onFinish }) {
       </View>
       <Glass style={{ padding: 18 }}><Text style={[t.h2, { textAlign: 'center' }]}>{q.q}</Text></Glass>
       {q.options.map((o, k) => {
-        const color = picked === undefined ? undefined : k === q.answer ? 'rgba(74,222,128,0.9)' : k === picked ? 'rgba(253,164,175,0.95)' : undefined;
+        const color = picked === undefined ? undefined : k === q.answer ? C.right : k === picked ? C.wrong : undefined;
         return (
           <Tap key={k} haptic={false} onPress={() => pick(k)} selected={picked === k}>
             <Glass radius={22} color={color}><Text style={[t.row, { padding: 16 }]}>{o}</Text></Glass>

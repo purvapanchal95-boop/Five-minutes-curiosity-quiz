@@ -1,9 +1,11 @@
 import React from 'react';
 import { ScrollView, Share, Text } from 'react-native';
-import { C } from '../theme';
-import { Button, Glass, Tap, t } from '../ui';
+import { Button, Glass, Tap, useStyles } from '../ui';
+import { useTheme } from '../theme';
 
-export default function Results({ tr, result, streak, aiOn, onAgain, onHome, onExplain }) {
+export default function Results({ tr, result, streak, aiOn, onAgain, onNew, onHome, onExplain, notice }) {
+  const C = useTheme();
+  const t = useStyles();
   const { quiz, answers, score } = result;
   const total = quiz.qs.length;
   const line = tr('result').replace('{a}', score).replace('{b}', total);
@@ -12,7 +14,9 @@ export default function Results({ tr, result, streak, aiOn, onAgain, onHome, onE
       <Text style={{ fontSize: 80, textAlign: 'center' }}>{score === total ? '🏆' : '🎉'}</Text>
       <Text style={[t.h1, { textAlign: 'center' }]}>{line}</Text>
       <Text style={[t.mut, { textAlign: 'center' }]}>{tr(streak === 1 ? 'streak1' : 'streakN').replace('{n}', streak)}</Text>
+      {!!notice && <Glass><Text style={[t.body, { padding: 14 }]}>{notice}</Text></Glass>}
       <Button title={tr('again')} onPress={onAgain} />
+      {aiOn && <Button title={'✨ ' + tr('newQuiz')} onPress={onNew} />}
       <Button ghost title={tr('share')} onPress={() => Share.share({ message: `Five-Minute Curiosity · ${quiz.name}: ${line}` }).catch(() => {})} />
       <Button ghost title={tr('home')} onPress={onHome} />
       <Text style={t.section}>{tr('review')}</Text>

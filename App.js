@@ -9,7 +9,9 @@ import { STR } from './src/i18n';
 import { chat, generateQuiz } from './src/ai';
 import { dailyPick, dayKey, dayNumber, liveStreak, nextStreak, quizTopic, shuffle, shuffleOptions } from './src/logic';
 import { Background } from './src/scene';
-import { Button, Glass, GlassContext, GLASS_DEFAULTS, H, Intro, NavBar, t } from './src/ui';
+import { Button, Glass, GlassContext, GLASS_DEFAULTS, H, Intro, NavBar, stylesFor } from './src/ui';
+import { THEMES, ThemeContext } from './src/theme';
+import { setSoundOn } from './src/sound';
 import Home from './src/screens/Home';
 import Quiz from './src/screens/Quiz';
 import Results from './src/screens/Results';
@@ -17,7 +19,7 @@ import Assistant from './src/screens/Assistant';
 import Stats from './src/screens/Stats';
 import Settings from './src/screens/Settings';
 
-const PREFS = { lang: 'en', aud: 'adult', aiOn: true, cats: ALL_CATS, glass: GLASS_DEFAULTS };
+const PREFS = { theme: 'night', sound: true, catsV2: true, lang: 'en', aud: 'adult', aiOn: true, cats: ALL_CATS, glass: GLASS_DEFAULTS };
 const STATS = { played: 0, correct: 0, total: 0, best: {}, streak: 0, lastDay: '' };
 const save = (key, value) => AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => {});
 const load = async key => { try { return JSON.parse(await AsyncStorage.getItem(key)); } catch { return null; } };
@@ -32,6 +34,8 @@ async function restore() {
     const cats = await load('cats');
     prefs = { ...(lang && { lang }), ...(aud && { aud }), ...(aiOn && { aiOn: aiOn === '1' }), ...(cats && { cats }) };
   }
+  // Categories added after someone saved their choice start switched on.
+  if (prefs.cats && !prefs.catsV2) prefs.cats = [...new Set([...prefs.cats, 'Riddles', 'Mythology'])];
   let stats = await load('stats');
   if (!stats) stats = { streak: +(await get('streak')) || 0, lastDay: (await get('lastDay')) || '' };
   AsyncStorage.removeItem('apiKey').catch(() => {}); // version 1 needed a key; this one does not
@@ -57,10 +61,14 @@ export default function App() {
   const target = useRef(null);
 
   useEffect(() => {
-    restore().then(r => { setPrefs(r.prefs); setStats(r.stats); }).catch(() => {}).finally(() => setReady(true));
+    restore().then(r => { setSoundOn(r.prefs.sound); setPrefs(r.prefs); setStats(r.stats); }).catch(() => {}).finally(() => setReady(true));
     return () => request.current?.abort();
   }, []);
 
+  useEffect(() => { setSoundOn(prefs.sound); }, [prefs.sound]);
+
+  const theme = THEMES[prefs.theme] || THEMES.night;
+  const t = stylesFor(theme);
   const tr = k => STR[prefs.lang]?.[k] ?? STR.en[k];
   const names = {
     cat: c => STR[prefs.lang]?.cats?.[c] || c,
@@ -141,7 +149,7 @@ export default function App() {
       lastDay: dayKey(),
     };
     setStats(next); save('stats', next);
-    H.good();
+    H.win();
     setResult({ quiz, answers, score });
     setQuiz(null);
   };
@@ -170,7 +178,8 @@ export default function App() {
 
   let body;
   if (quiz) body = <Quiz key={quiz.run} tr={tr} quiz={quiz} onBack={goHome} onFinish={finish} />;
-  else if (result) body = <Results tr={tr} result={result} streak={streak} aiOn={prefs.aiOn} onHome={goHome} onExplain={explain}
+  else if (result) body = <Results tr={tr} result={result} streak={streak} aiOn={prefs.aiOn} onHome={goHome} onExplain={explain} notice={notice}
+    onNew={() => { const { cat, art, name } = result.quiz; aiQuiz(cat || name, { cat, art, name }, cat ? () => offline(cat, name) : undefined); }}
     onAgain={() => play({ ...result.quiz, qs: result.quiz.qs.map(q => shuffleOptions(q)) })} />;
   else if (tab === 'ai') body = <Assistant tr={tr} messages={messages} busy={chatBusy} onStart={play}
     onSend={text => talk(text, quizTopic(text))} onQuiz={text => talk(text, quizTopic(text) || text)} />;
@@ -184,11 +193,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <ThemeContext.Provider value={theme}>
       <GlassContext.Provider value={glass}>
-        <View style={{ flex: 1, backgroundColor: '#8FD3FF' }}>
+        <View style={{ flex: 1, backgroundColor: theme.bg }}>
           <BlurTargetView ref={target} style={{ flex: 1 }}>
-            <Background />
+            <Background theme={theme} />
             <SafeAreaView style={{ flex: 1 }}>
               <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS !== 'web'}>
                 {ready && body}
@@ -210,9 +220,10 @@ export default function App() {
               </Glass>
             </View>
           )}
-          {intro && <Intro madeBy={tr('madeBy')} onFinished={() => setIntro(false)} />}
+          {intro && ready && <Intro madeBy={tr('madeBy')} onFinished={() => setIntro(false)} />}
         </View>
       </GlassContext.Provider>
+      </ThemeContext.Provider>
     </SafeAreaProvider>
   );
 }

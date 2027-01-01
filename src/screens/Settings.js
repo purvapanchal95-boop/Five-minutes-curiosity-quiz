@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { ALL_CATS } from '../data';
 import { LANGS } from '../i18n';
-import { C } from '../theme';
 import { Logo } from '../scene';
-import { Button, Glass, GLASS_DEFAULTS, Slider, Tap, Toggle, t } from '../ui';
+import { Button, Glass, GLASS_DEFAULTS, Slider, Tap, Toggle, useStyles } from '../ui';
+import { THEMES, useTheme } from '../theme';
 
 export default function Settings({ tr, names, prefs, set }) {
+  const C = useTheme();
+  const t = useStyles();
   const [dragging, setDragging] = useState(false);
   const chip = (key, label, on, press) => (
     <Tap key={key} onPress={press} selected={on}>
@@ -28,9 +30,12 @@ export default function Settings({ tr, names, prefs, set }) {
   return (
     <ScrollView contentContainerStyle={t.page} scrollEnabled={!dragging} onTouchEnd={() => setDragging(false)}>
       <Text style={t.h1}>{tr('appearance')}</Text>
+      <Text style={t.section}>{tr('theme')}</Text>
+      <View style={t.wrap}>{Object.values(THEMES).map(x => chip(x.id, x.name, prefs.theme === x.id, () => set({ theme: x.id })))}</View>
       <Glass style={{ padding: 16 }}>
         {toggle(tr('liquid'), prefs.glass.liquid, v => glass({ liquid: v }))}
         {toggle(tr('perf'), prefs.glass.performance, v => glass({ performance: v }))}
+        {toggle(tr('sound'), prefs.sound, v => set({ sound: v }))}
       </Glass>
       {prefs.glass.liquid && (
         <Glass style={{ padding: 16 }}>

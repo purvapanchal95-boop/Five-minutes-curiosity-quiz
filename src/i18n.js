@@ -64,7 +64,7 @@ const MORE = {
   refraction: ['Glass Refraction', 'ગ્લાસ રિફ્રેક્શન', 'ग्लास रिफ्रैक्शन', 'Refracción', 'Réfraction'],
   resetGlass: ['Reset glass controls', 'ગ્લાસ સેટિંગ રીસેટ કરો', 'ग्लास सेटिंग रीसेट करें', 'Restablecer cristal', 'Réinitialiser le verre'],
   aiSwitch: ['AI quizzes', 'AI ક્વિઝ', 'AI क्विज़', 'Quizzes con IA', 'Quiz par IA'],
-  privacy: ['Free AI, no key needed. Your topics and chats are sent to public AI services (OVHcloud or LLM7), so do not type personal details. AI can be wrong.', 'મફત AI, કી જરૂરી નથી. તમારા વિષયો અને ચેટ જાહેર AI સેવાઓ (OVHcloud અથવા LLM7) ને મોકલાય છે, તેથી અંગત વિગતો લખશો નહીં. AI ભૂલ કરી શકે છે.', 'मुफ़्त AI, की की ज़रूरत नहीं। आपके विषय और चैट सार्वजनिक AI सेवाओं (OVHcloud या LLM7) को भेजे जाते हैं, इसलिए निजी जानकारी न लिखें। AI गलत हो सकता है।', 'IA gratis sin clave. Tus temas y chats se envían a servicios públicos (OVHcloud o LLM7): no escribas datos personales. La IA puede equivocarse.', "IA gratuite sans clé. Vos sujets et messages sont envoyés à des services publics (OVHcloud ou LLM7) : pas d'informations personnelles. L'IA peut se tromper."],
+  privacy: ['Free AI, no key needed. Your topics and chats are sent to public AI services (OVHcloud, LLM7 or Pollinations), so do not type personal details. AI can be wrong.', 'મફત AI, કી જરૂરી નથી. તમારા વિષયો અને ચેટ જાહેર AI સેવાઓ (OVHcloud, LLM7 અથવા Pollinations) ને મોકલાય છે, તેથી અંગત વિગતો લખશો નહીં. AI ભૂલ કરી શકે છે.', 'मुफ़्त AI, की की ज़रूरत नहीं। आपके विषय और चैट सार्वजनिक AI सेवाओं (OVHcloud, LLM7 या Pollinations) को भेजे जाते हैं, इसलिए निजी जानकारी न लिखें। AI गलत हो सकता है।', 'IA gratis sin clave. Tus temas y chats se envían a servicios públicos (OVHcloud, LLM7 o Pollinations): no escribas datos personales. La IA puede equivocarse.', "IA gratuite sans clé. Vos sujets et messages sont envoyés à des services publics (OVHcloud, LLM7 ou Pollinations) : pas d'informations personnelles. L'IA peut se tromper."],
   keep: ['Categories to keep', 'રાખવાની શ્રેણીઓ', 'रखने वाली श्रेणियाँ', 'Categorías a mantener', 'Catégories à garder'],
   keepHelp: ['Only these appear on Home and in Surprise me.', 'ફક્ત આ હોમ અને સરપ્રાઇઝમાં દેખાશે.', 'सिर्फ़ यही होम और सरप्राइज़ में दिखेंगी।', 'Solo estas aparecen en Inicio y en la sorpresa.', "Seules celles-ci apparaissent à l'accueil et dans la surprise."],
 };
@@ -77,4 +77,20 @@ const NAMES = {
 ['en', 'gu', 'hi', 'es', 'fr'].forEach((code, i) => {
   Object.entries(MORE).forEach(([key, values]) => { STR[code][key] = values[i]; });
   Object.assign(STR[code].courseNames, NAMES[code]);
+});
+
+// Strings added with themes and the two new categories. Order: en, gu, hi, es, fr.
+['en', 'gu', 'hi', 'es', 'fr'].forEach((code, i) => {
+  STR[code].theme = ['Theme', 'થીમ', 'थीम', 'Tema', 'Thème'][i];
+  STR[code].sound = ['Sounds', 'અવાજ', 'आवाज़', 'Sonidos', 'Sons'][i];
+  STR[code].cats.Riddles = ['Riddles', 'ઉખાણાં', 'पहेलियाँ', 'Acertijos', 'Énigmes'][i];
+  STR[code].cats.Mythology = ['Mythology', 'પૌરાણિક કથાઓ', 'पौराणिक कथाएँ', 'Mitología', 'Mythologie'][i];
+  const names = {
+    riddles: [['Mind Riddles', 'Think it through'], ['દિમાગી ઉખાણાં', 'વિચારીને જવાબ આપો'], ['दिमागी पहेलियाँ', 'सोचकर बताओ'], ['Acertijos', 'Piénsalo bien'], ['Énigmes', 'Réfléchissez bien']],
+    myths: [['Mythology', 'Gods and legends'], ['પૌરાણિક કથાઓ', 'દેવો અને દંતકથાઓ'], ['पौराणिक कथाएँ', 'देवता और कथाएँ'], ['Mitología', 'Dioses y leyendas'], ['Mythologie', 'Dieux et légendes']],
+  };
+  Object.entries(names).forEach(([id, list]) => { STR[code].courseNames[id] = list[i]; });
+});
+['en', 'gu', 'hi', 'es', 'fr'].forEach((code, i) => {
+  STR[code].newQuiz = ['New AI quiz', 'નવી AI ક્વિઝ', 'नई AI क्विज़', 'Nuevo quiz con IA', 'Nouveau quiz IA'][i];
 });

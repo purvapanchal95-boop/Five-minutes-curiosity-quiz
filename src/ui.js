@@ -1,57 +1,89 @@
-import React, { createContext, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Logo } from './scene';
-import { C } from './theme';
+import { useTheme } from './theme';
+import { play, preload } from './sound';
 
-export const GLASS_DEFAULTS = { liquid: true, performance: true, blur: 0.5, tint: 0.5, refraction: 0.7 };
+export const GLASS_DEFAULTS = { liquid: true, performance: Platform.OS === 'android' && Platform.Version < 31, blur: 0.5, tint: 0.5, refraction: 0.7 };
 export const GlassContext = createContext({ ...GLASS_DEFAULTS, target: null });
 
 const quiet = p => p.catch(() => {});
+const buzz = type => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType[type]));
 export const H = {
-  tap: () => quiet(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
-  good: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
-  bad: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
+  tap: () => { play('tap'); quiet(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)); },
+  good: () => { play('good'); buzz('Success'); },
+  bad: () => { play('bad'); buzz('Error'); },
+  win: () => { play('win'); buzz('Success'); },
 };
 
-/**
- * A glass surface. `floating` surfaces blur what is behind them; cards in the page only
- * tint it, which keeps scrolling smooth and avoids a blur that samples itself.
- */
-export function Glass({ children, style, radius = 24, floating, color }) {
-  const g = useContext(GlassContext);
-  // Without live blur a floating surface must be nearly opaque, or the page behind shows through its text.
-  const tint = floating && g.performance ? 0.86 + g.tint * 0.12 : 0.42 + g.tint * 0.4;
-  const fill = color || (g.liquid ? `rgba(255,255,255,${tint})` : C.solid);
-  const shine = g.liquid ? g.refraction : 0;
+/** The bright edge of a glass lens: strongest top-left, catching again bottom-right. */
+function Rim({ w, h, radius, shine }) {
+  const id = useId().replace(/:/g, '');
+  const ring = (inset, width, opacity) => (
+    <Rect x={inset} y={inset} width={w - inset * 2} height={h - inset * 2} rx={Math.max(0, radius - inset)}
+      fill="none" stroke={`url(#${id})`} strokeWidth={width} strokeOpacity={opacity} />
+  );
   return (
-    <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
-      {floating && g.liquid && !g.performance && (
-        <BlurView
-          style={StyleSheet.absoluteFill}
-          tint="light"
-          intensity={10 + g.blur * 80}
-          blurTarget={g.target}
-          blurMethod="dimezisBlurViewSdk31Plus"
-        />
+    <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <Defs>
+        <SvgGradient id={id} x1="0" y1="0" x2={w} y2={h} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#fff" stopOpacity="1" />
+          <Stop offset="0.28" stopColor="#fff" stopOpacity="0.28" />
+          <Stop offset="0.62" stopColor="#fff" stopOpacity="0.1" />
+          <Stop offset="1" stopColor="#fff" stopOpacity="0.8" />
+        </SvgGradient>
+      </Defs>
+      {ring(0.75, 1.5, 0.45 + shine * 0.55)}
+      {shine > 0 && ring(4, 6, shine * 0.16)}
+    </Svg>
+  );
+}
+
+/**
+ * A liquid glass surface: tint, a glossy top, a diagonal sheen and a lit rim.
+ * `floating` surfaces also blur what is behind them; cards in the page do not,
+ * which keeps scrolling smooth and avoids a blur that samples itself.
+ */
+export function Glass({ children, style, radius = 28, floating, color }) {
+  const C = useTheme();
+  const g = useContext(GlassContext);
+  const [size, setSize] = useState(null);
+  const blurred = floating && g.liquid && !g.performance;
+  const shine = g.liquid ? g.refraction : 0;
+  let tint = C.dark ? 0.05 + g.tint * 0.16 : 0.34 + g.tint * 0.42;
+  let base = `rgba(255,255,255,${tint})`;
+  // A floating bar needs a denser body so the page behind never competes with its labels.
+  if (floating) base = `rgba(${C.bar},${blurred ? 0.3 + g.tint * 0.4 : 0.9 + g.tint * 0.08})`;
+  const fill = color || (g.liquid ? base : C.solid);
+  const r = size ? Math.min(radius, size.h / 2) : radius;
+  return (
+    <View
+      style={[{ borderRadius: r, overflow: 'hidden' }, style]}
+      onLayout={e => {
+        const w = Math.round(e.nativeEvent.layout.width), h = Math.round(e.nativeEvent.layout.height);
+        if (!size || size.w !== w || size.h !== h) setSize({ w, h });
+      }}
+    >
+      {blurred && (
+        <BlurView style={StyleSheet.absoluteFill} tint={C.dark ? 'dark' : 'light'} intensity={10 + g.blur * 80}
+          blurTarget={g.target} blurMethod="dimezisBlurViewSdk31Plus" />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
       {shine > 0 && (
-        <LinearGradient
-          pointerEvents="none"
-          style={StyleSheet.absoluteFill}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          colors={[`rgba(255,255,255,${shine * 0.7})`, 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', `rgba(255,255,255,${shine * 0.35})`]}
-          locations={[0, 0.3, 0.75, 1]}
-        />
+        <>
+          <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            colors={[`rgba(255,255,255,${shine * (C.dark ? 0.2 : 0.55)})`, 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', `rgba(255,255,255,${shine * (C.dark ? 0.1 : 0.3)})`]}
+            locations={[0, 0.38, 0.72, 1]} />
+          <LinearGradient pointerEvents="none" style={{ position: 'absolute', left: 6, right: 6, top: 2, height: '38%', borderRadius: r }}
+            colors={[`rgba(255,255,255,${shine * (C.dark ? 0.16 : 0.45)})`, 'rgba(255,255,255,0)']} />
+        </>
       )}
       {children}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
-        borderRadius: radius, borderWidth: 1.5, borderColor: `rgba(255,255,255,${0.6 + shine * 0.4})`,
-      }]} />
+      {size && g.liquid && <Rim w={size.w} h={size.h} radius={r} shine={shine} />}
     </View>
   );
 }
@@ -72,13 +104,15 @@ export function Tap({ children, style, onPress, disabled, label, selected, hapti
 }
 
 export function Button({ title, onPress, disabled, ghost, style }) {
+  const C = useTheme();
+  const t = useStyles();
   return (
     <Tap onPress={onPress} disabled={disabled} style={[style, disabled && { opacity: 0.4 }]}>
       {ghost ? (
-        <Glass radius={26}><Text style={[t.btn, { color: C.ink }]}>{title}</Text></Glass>
+        <Glass radius={30}><Text style={[t.btn, { color: C.ink }]}>{title}</Text></Glass>
       ) : (
-        <LinearGradient colors={[C.coral, C.orange]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 26 }}>
-          <Text style={t.btn}>{title}</Text>
+        <LinearGradient colors={C.buttons} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' }}>
+          <Text style={[t.btn, { color: '#fff' }]}>{title}</Text>
         </LinearGradient>
       )}
     </Tap>
@@ -86,6 +120,8 @@ export function Button({ title, onPress, disabled, ghost, style }) {
 }
 
 export function Toggle({ value, onChange, label }) {
+  const C = useTheme();
+  const t = useStyles();
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }}
       onPress={() => { H.tap(); onChange(!value); }} hitSlop={8}>
@@ -97,6 +133,8 @@ export function Toggle({ value, onChange, label }) {
 }
 
 export function Slider({ label, value, onChange }) {
+  const C = useTheme();
+  const t = useStyles();
   const width = useRef(1);
   const start = useRef(0);
   const set = useRef(onChange);
@@ -118,7 +156,7 @@ export function Slider({ label, value, onChange }) {
       <View style={t.between}><Text style={t.row}>✦ {label}</Text><Text style={t.mut}>{pct}%</Text></View>
       <View {...pan.panHandlers} style={t.hit} onLayout={e => { width.current = e.nativeEvent.layout.width; }}>
         <View pointerEvents="none" style={t.rail}>
-          <LinearGradient colors={['#FB7185', '#FB923C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[t.fill, { width: `${pct}%` }]} />
+          <LinearGradient colors={C.buttons} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[t.fill, { width: `${pct}%` }]} />
         </View>
         <View pointerEvents="none" style={[t.thumb, { left: `${pct}%` }]} />
       </View>
@@ -135,6 +173,8 @@ const ICONS = {
 
 /** The floating glass bar at the bottom. */
 export function NavBar({ tabs, active, onSelect }) {
+  const C = useTheme();
+  const t = useStyles();
   return (
     <Glass floating radius={36} style={t.bar}>
       <View style={t.barIn}>
@@ -157,6 +197,8 @@ const NATIVE = Platform.OS !== 'web';
 
 /** Opening animation: the bulb pops in, switches on, then the name appears. A tap skips it. */
 export function Intro({ madeBy, onFinished }) {
+  const C = useTheme();
+  const t = useStyles();
   const pop = useRef(new Animated.Value(0)).current;
   const light = useRef(new Animated.Value(0)).current;
   const name = useRef(new Animated.Value(0)).current;
@@ -166,6 +208,8 @@ export function Intro({ madeBy, onFinished }) {
 
   useEffect(() => {
     let run, timer, live = true;
+    preload();
+    const chime = setTimeout(() => play('intro'), 450);
     AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
       if (!live) return;
       if (reduce) { pop.setValue(1); light.setValue(1); name.setValue(1); timer = setTimeout(() => done.current(), 1200); return; }
@@ -174,13 +218,13 @@ export function Intro({ madeBy, onFinished }) {
       run = Animated.sequence([bounce, step(light, 1, 350), step(name, 1, 300), Animated.delay(800), step(fade, 0, 250)]);
       run.start(({ finished }) => finished && done.current());
     });
-    return () => { live = false; run?.stop(); clearTimeout(timer); };
+    return () => { live = false; run?.stop(); clearTimeout(timer); clearTimeout(chime); };
   }, []);
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, zIndex: 10 }]}>
       <Pressable style={{ flex: 1 }} onPress={() => done.current()} accessibilityLabel="Skip">
-        <LinearGradient colors={[C.sky, '#FFE9F3']} style={t.intro}>
+        <LinearGradient colors={C.dark ? [C.glows[0], C.bg] : [C.bg, '#FFE9F3']} style={t.intro}>
           <Animated.View style={{ transform: [{ scale: pop }] }}>
             <Logo size={220} lit={false} />
             <Animated.View style={[StyleSheet.absoluteFill, { opacity: light }]}><Logo size={220} /></Animated.View>
@@ -195,7 +239,7 @@ export function Intro({ madeBy, onFinished }) {
   );
 }
 
-export const t = StyleSheet.create({
+const makeStyles = C => StyleSheet.create({
   h1: { color: C.ink, fontSize: 30, fontWeight: '800' },
   h2: { color: C.ink, fontSize: 18, fontWeight: '700' },
   row: { color: C.ink, fontSize: 15, fontWeight: '600' },
@@ -206,13 +250,13 @@ export const t = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   page: { padding: 20, paddingBottom: 130, gap: 14 },
-  input: { flex: 1, minWidth: 0, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, color: C.ink, fontSize: 15 },
-  track: { width: 52, height: 30, borderRadius: 15, backgroundColor: 'rgba(23,37,84,0.25)', padding: 3, justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, backgroundColor: C.input, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, color: C.ink, fontSize: 15 },
+  track: { width: 52, height: 30, borderRadius: 15, backgroundColor: C.track, padding: 3, justifyContent: 'center' },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', alignSelf: 'flex-start' },
   hit: { height: 34, justifyContent: 'center', marginTop: 4 },
-  rail: { height: 6, borderRadius: 3, backgroundColor: 'rgba(23,37,84,0.18)', overflow: 'hidden' },
+  rail: { height: 6, borderRadius: 3, backgroundColor: C.track, overflow: 'hidden' },
   fill: { height: 6 },
-  thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: '#fff', borderWidth: 3, borderColor: C.coral },
+  thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: '#fff', borderWidth: 3, borderColor: C.buttons[0] },
   bar: { position: 'absolute', left: 20, right: 20, bottom: 16 },
   barIn: { flexDirection: 'row', padding: 8, gap: 4 },
   tab: { alignItems: 'center', paddingVertical: 7, borderRadius: 24, gap: 2 },
@@ -221,3 +265,10 @@ export const t = StyleSheet.create({
   brand: { color: C.ink, fontSize: 28, fontWeight: '700', marginTop: 20 },
   credit: { color: C.ink, fontSize: 15, marginTop: 8 },
 });
+
+const cache = new Map();
+export function stylesFor(C) {
+  if (!cache.has(C.id)) cache.set(C.id, makeStyles(C));
+  return cache.get(C.id);
+}
+export const useStyles = () => stylesFor(useTheme());

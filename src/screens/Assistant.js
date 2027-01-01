@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { C } from '../theme';
-import { Button, Glass, Tap, t } from '../ui';
+import { Button, Glass, Tap, useStyles } from '../ui';
+import { useTheme } from '../theme';
 
 export default function Assistant({ tr, messages, busy, onSend, onQuiz, onStart }) {
+  const C = useTheme();
+  const t = useStyles();
   const [input, setInput] = useState('');
   const list = useRef(null);
   const submit = action => {
@@ -42,7 +44,7 @@ export default function Assistant({ tr, messages, busy, onSend, onQuiz, onStart 
         <TextInput value={input} onChangeText={setInput} placeholder={tr('aiPh')} placeholderTextColor={C.mut}
           style={t.input} returnKeyType="send" onSubmitEditing={() => submit(onSend)} submitBehavior="submit" maxLength={400} />
         <Tap label={tr('quizBtn')} onPress={() => submit(onQuiz)}><Glass radius={22}><Text style={[t.row, { padding: 12 }]}>{tr('quizBtn')}</Text></Glass></Tap>
-        <Tap label={tr('send')} onPress={() => submit(onSend)}><Glass radius={22} color={C.coral}><Text style={[t.row, { padding: 12, color: C.white }]}>➤</Text></Glass></Tap>
+        <Tap label={tr('send')} onPress={() => submit(onSend)}><Glass radius={22} color={C.buttons[0]}><Text style={[t.row, { padding: 12, color: C.white }]}>➤</Text></Glass></Tap>
       </View>
     </View>
   );
